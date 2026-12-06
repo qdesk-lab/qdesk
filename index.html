@@ -56,6 +56,7 @@ select{padding:6px 10px}
 .t1{background:transparent;border:1px solid currentColor;opacity:.85}
 .warn{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:#f3d1cc;color:#7a1d12;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .plan{margin-top:12px;padding:10px 12px;border:1px solid currentColor;border-radius:10px;opacity:.95}.plan .k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}.plan .sub{margin-top:4px}
+.prem{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:#7c5cff;color:#fff;margin-left:6px;vertical-align:1px;white-space:nowrap}.plog tr.W td{background:rgba(47,158,91,.10)}.plog tr.L td{background:rgba(200,68,58,.10)}
 .acc{display:inline-block;font:600 12px/1 ui-monospace,monospace;padding:4px 6px;border-radius:6px;margin:2px;background:var(--line,#ccc)}.acc.W{background:#2f9e5b;color:#fff}.acc.L{background:#c8443a;color:#fff}.strip{margin-top:10px;line-height:2}.pos{color:#2f9e5b;font-weight:600}.neg{color:#c8443a;font-weight:600}
 .core{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;padding:1px 7px;border-radius:999px;background:#f5c542;color:#141a2a;margin-left:6px;vertical-align:1px;white-space:nowrap}
 :root[data-theme="dark"] .ticket .t2{color:#141a2a}
@@ -139,6 +140,7 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
     <div class="tiles" id="tiles"></div>
     <div id="breakdown"></div>
     <div id="accum"></div>
+    <div id="premlog"></div>
     <div id="days"></div>
   </section>
   <section id="v-how" hidden>
@@ -148,7 +150,7 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
       <ul>
         <li><b>Model:</b> each team's offence and defence per quarter (recent games count more, only 40% of a team's own quarter pattern is kept because most of it is noise). If you enter the full-game total, the four quarters are scaled to add up to it. A quarter is a <b>BET</b> when the model gives it at least 55% to beat the line.</li>
         <li><b>Classic:</b> Henry's original method, unchanged: 3 H2H games + 2 games against a common opponent + season average, SD score (most consistent = 4) plus mean score (furthest from the line = 4). The highest total is the top pick.</li>
-        <li><b>Final picks:</b> one per game, only where both methods point the same way. <b>Strong</b> = model BET and classic's top pick. <b>Good</b> = model BET and classic agrees. <b>Lean</b> = both agree, smaller edge. <b>⭐ Core</b> = a final pick where the model is at least 1 point from the line; so far these have done much better than picks where the model sits on the line, so the Results page tracks them separately. <b>⚠️</b> = one of the teams is newly missing players worth 15+ points a game (from the injury box); the model can't see that, and those picks have done much worse. <b>Best bets</b> = ⭐ Core picks without ⚠️. <b>Best bets+</b> (tracked from Dec 6) = the same, except the ⚠️ only drops <i>Lean</i> picks: Good and Strong picks stay in even with big absences, because their larger edge has held up so far. The Results page tracks both so the better rule can be chosen at the checkpoint.</li>
+        <li><b>Final picks:</b> one per game, only where both methods point the same way. <b>Strong</b> = model BET and classic's top pick. <b>Good</b> = model BET and classic agrees. <b>Lean</b> = both agree, smaller edge. <b>⭐ Core</b> = a final pick where the model is at least 1 point from the line; so far these have done much better than picks where the model sits on the line, so the Results page tracks them separately. <b>⚠️</b> = one of the teams is newly missing players worth 15+ points a game (from the injury box); the model can't see that, and those picks have done much worse. <b>Best bets</b> = ⭐ Core picks without ⚠️. <b>💎 Premium</b> (from Dec 6) = best bets+ whose quarter is consistent (classic SD 5 or less) or that are Good/Strong, and never a Q4 OVER. These are the picks to stake on; the staking box is built around them. <b>🚫 No Q4 OVER</b>: when both methods say Q4 OVER it has gone 5–18, so those are never bet. <b>Best bets+</b> (tracked from Dec 6) = the same, except the ⚠️ only drops <i>Lean</i> picks: Good and Strong picks stay in even with big absences, because their larger edge has held up so far. The Results page tracks both so the better rule can be chosen at the checkpoint.</li>
         <li><b>How to stake:</b> bet only the best bets. 1 unit = 2% of your bankroll, recalculated weekly. <b>1 best bet</b> → a single (2 units). <b>2</b> → one double (2 units). <b>3 or 4</b> → a <b>System 2/3 or 2/4</b> bet, which places every possible double (3 or 6 of them), 3 units in total, plus, if you like, the full accumulator for ¼ of the stake. Doubles pay about 3.4 odds; with 3 or 4 picks you still make a profit when one pick loses (and break even or lose a little when two of four lose), whereas one accumulator loses everything on any miss. Same stake after a loss; stop and review if the bankroll falls 30%. The Results page's accumulator table compares singles, doubles and accumulators on the real picks.</li>
         <li><b>Injury impact:</b> points per game of injured players. <b>NEW absences</b> played in the team's last 5 games, so the model's ratings still count them: the real total may be lower than the model thinks. <b>Already out</b> players have been missing for a while, so the ratings already reflect it. The book's game total includes all of this.</li>
         <li><b>Skipped games:</b> if the model's own full-game total is 8+ points away from the book's total, the book knows something (injuries, rest) and the game is left out. Check the injury report before betting.</li>
@@ -220,6 +222,10 @@ const isWarn=(s,g)=>newAbs(s,g)>=ABS_PPG;
 const warnTag=(s,g)=>isWarn(s,g)?`<span class="warn">⚠️ −${r1(newAbs(s,g))} ppg out</span>`:"";
 const isBest=(s,x)=>isCore(x.q)&&!isWarn(s,x.g);
 const isBestPlus=(s,x)=>isCore(x.q)&&(!isWarn(s,x.g)||x.q.tier>=2); // tracking rule from Dec 6: the ⚠️ skip applies to Leans only
+const isQ4Over=q=>q.i===3&&q.mDir==="OVER"; // Q4 OVER picks went 5-18 (Nov 12 - Dec 5): never bet them
+const isPremium=(s,x)=>isBestPlus(s,x)&&!isQ4Over(x.q)&&(x.q.sd<=5||x.q.tier>=2); // Dec 6: consistent quarter (classic SD <= 5) or Good/Strong
+const premTag=(s,x)=>isPremium(s,x)?'<span class="prem">💎 Premium</span>':"";
+const q4Tag=q=>isQ4Over(q)?'<span class="warn">🚫 No Q4 OVER</span>':"";
 const pickText=(g,q)=>`${g.away} @ ${g.home} — Q${q.i+1} ${q.mDir} ${q.line}`;
 
 /* ---------- render: tonight ---------- */
@@ -245,15 +251,15 @@ function renderToday(){
   const fp=finalPicks(s.date);
   const anyLines=s.games.some(g=>L[g.key]&&(L[g.key].q||[]).some(v=>num(v)!==null));
   $("ticket").innerHTML=`<div class="ticket"><h2>Final picks</h2>
-    <div class="sub">${anyLines? `${fp.length} of ${s.games.length} games qualify · ${fp.filter(x=>isCore(x.q)).length} ⭐ Core (model 1+ pt from line) · ${fp.filter(x=>isBest(s,x)).length} best bets (⭐ without ⚠️) · both methods must agree`:"Tonight's lines haven't been entered yet. Picks appear here once they are entered (usually by early evening, Lisbon time)."}</div>
+    <div class="sub">${anyLines? `${fp.length} of ${s.games.length} games qualify · ${fp.filter(x=>isCore(x.q)).length} ⭐ Core (model 1+ pt from line) · ${fp.filter(x=>isBest(s,x)).length} best bets (⭐ without ⚠️) · <b>${fp.filter(x=>isPremium(s,x)).length} 💎 Premium</b> · both methods must agree`:"Tonight's lines haven't been entered yet. Picks appear here once they are entered (usually by early evening, Lisbon time)."}</div>
     ${fp.length?`<ol class="picks">${fp.map((x,k)=>{const res=grade(x.q.mDir,x.q.line,(R[x.g.key]||[])[x.q.i]);
-      return `<li class="pick"><span class="n">${k+1}</span><div class="what">${esc(pickText(x.g,x.q))}${coreTag(x.q)}${warnTag(s,x.g)}<div class="why">Model ${r1(x.q.proj)} (${x.q.edge>0?"+":""}${r1(x.q.edge)}, ${Math.round(x.q.p*100)}%) · Classic ${r1(x.q.cmean)}${x.q.cTop?" · classic top pick":""}</div></div>
+      return `<li class="pick"><span class="n">${k+1}</span><div class="what">${esc(pickText(x.g,x.q))}${premTag(s,x)}${coreTag(x.q)}${warnTag(s,x.g)}${q4Tag(x.q)}<div class="why">Model ${r1(x.q.proj)} (${x.q.edge>0?"+":""}${r1(x.q.edge)}, ${Math.round(x.q.p*100)}%) · Classic ${r1(x.q.cmean)} (SD ${x.q.sd})${x.q.cTop?" · classic top pick":""}</div></div>
       ${res?`<span class="res ${res}">${res==="W"?"WON":res==="L"?"LOST":"PUSH"}</span>`:`<span class="tier t${x.q.tier}">${TIER[x.q.tier]}</span>`}</li>`}).join("")}</ol>
-      <button class="copy" id="copyBtn" type="button">Copy list</button> <button class="copy" id="copyCore" type="button">Copy best bets (⭐, no ⚠️)</button>`:""}
-    ${anyLines?stakePlan(fp.filter(x=>isBest(s,x)).length):""}</div>`;
+      <button class="copy" id="copyBtn" type="button">Copy list</button> <button class="copy" id="copyPrem" type="button">Copy 💎 Premium</button> <button class="copy" id="copyCore" type="button">Copy best bets (⭐, no ⚠️)</button>`:""}
+    ${anyLines?stakePlan(fp.filter(x=>isPremium(s,x)).length,fp.filter(x=>isBestPlus(s,x)&&!isPremium(s,x)&&!isQ4Over(x.q)).length):""}</div>`;
   const copyL=(btn,list)=>{if(!btn)return; btn.onclick=()=>{const txt=list.map((x,k)=>`${k+1}. ${pickText(x.g,x.q)}${isCore(x.q)?" ⭐":""}`).join("\n");
     navigator.clipboard.writeText(txt||"No Core picks tonight").then(()=>btn.textContent="Copied").catch(()=>{btn.textContent="Select the list above to copy"});};};
-  copyL($("copyBtn"),fp); copyL($("copyCore"),fp.filter(x=>isBest(s,x)));
+  copyL($("copyBtn"),fp); copyL($("copyCore"),fp.filter(x=>isBest(s,x))); copyL($("copyPrem"),fp.filter(x=>isPremium(s,x)));
   // keep anything typed but not yet saved when the page refreshes from the database
   const drafts={}; if(state.draftDate===s.date) document.querySelectorAll(".lines input").forEach(i=>drafts[i.id]=i.value);
   const focused=document.activeElement&&document.activeElement.id;
@@ -305,53 +311,66 @@ async function saveLines(date,key){
 /* ---------- render: results ---------- */
 function renderResults(){
   const dates=Object.keys(state.slates).sort().reverse();
-  const T={fin:[0,0,0,0],core:[0,0,0,0],best:[0,0,0,0],bestp:[0,0,0,0],bet:[0,0,0,0],cls:[0,0,0,0]}; // W,L,P,units
+  const T={fin:[0,0,0,0],core:[0,0,0,0],best:[0,0,0,0],bestp:[0,0,0,0],prem:[0,0,0,0],bet:[0,0,0,0],cls:[0,0,0,0]}; // W,L,P,units
   const add=(arr,r)=>{ if(!r) return; arr[r==="W"?0:r==="L"?1:2]++; arr[3]+= r==="W"?0.909:r==="L"?-1:0; };
   const log=[]; const rec=(kind,qi,dir,r)=>{ if(r) log.push({kind,qi,dir,r}); };
   const nights=[]; // per night: results per group, for the accumulator view
+  const premList=[]; // every Premium pick, for the Premium log
   let html="";
   for(const d of dates){
     const s=state.slates[d], L=(state.lines[d]||{}).games||{}, R=(state.results[d]||{}).games||{};
     if(!Object.keys(L).length) continue;
-    const fp=finalPicks(d); const N={fin:[],core:[],best:[],bestp:[],bet:[],cls:[]};
+    const fp=finalPicks(d); const N={fin:[],core:[],best:[],bestp:[],prem:[],bet:[],cls:[]};
     for(const g of s.games){ const a=analyse(g,L[g.key]); const act=R[g.key];
       for(const x of a.qs){ if(x.line===null||!act) continue;
         if(x.verdict==="BET"){ const r=grade(x.mDir,x.line,act[x.i]); add(T.bet,r); rec("bet",x.i,x.mDir,r); N.bet.push(r); }
         if(x.cTop){ const r=grade(x.cDir,x.line,act[x.i]); add(T.cls,r); rec("cls",x.i,x.cDir,r); N.cls.push(r); } } }
-    const rows=fp.map(x=>{const act=(R[x.g.key]||[])[x.q.i]; const r=grade(x.q.mDir,x.q.line,act); add(T.fin,r); rec("fin",x.q.i,x.q.mDir,r); N.fin.push(r); const c=isCore(x.q); if(c){ add(T.core,r); N.core.push(r); } rec(c?"core":"noncore",x.q.i,x.q.mDir,r); const wn=isWarn(s,x.g); if(c&&!wn){add(T.best,r); rec("best",x.q.i,x.q.mDir,r); N.best.push(r);} if(isBestPlus(s,x)){add(T.bestp,r); rec("bestp",x.q.i,x.q.mDir,r); N.bestp.push(r);} if(wn) rec("warn",x.q.i,x.q.mDir,r);
-      return `<div class="row ${r||""}"><div class="what">${esc(pickText(x.g,x.q))} <span class="sub">· ${TIER[x.q.tier]}</span>${coreTag(x.q)}${warnTag(s,x.g)}</div><span class="act">${act!==undefined?"actual "+act:"pending"}</span>${r?`<span class="res ${r}">${r==="W"?"WON":r==="L"?"LOST":"PUSH"}</span>`:"<span></span>"}</div>`}).join("");
+    const rows=fp.map(x=>{const act=(R[x.g.key]||[])[x.q.i]; const r=grade(x.q.mDir,x.q.line,act); add(T.fin,r); rec("fin",x.q.i,x.q.mDir,r); N.fin.push(r); const c=isCore(x.q); if(c){ add(T.core,r); N.core.push(r); } rec(c?"core":"noncore",x.q.i,x.q.mDir,r); const wn=isWarn(s,x.g); if(c&&!wn){add(T.best,r); rec("best",x.q.i,x.q.mDir,r); N.best.push(r);} if(isBestPlus(s,x)){add(T.bestp,r); rec("bestp",x.q.i,x.q.mDir,r); N.bestp.push(r);} if(isPremium(s,x)){add(T.prem,r); rec("prem",x.q.i,x.q.mDir,r); N.prem.push(r); premList.push({d,text:pickText(x.g,x.q),tier:TIER[x.q.tier],sd:x.q.sd,edge:x.q.edge,act,r});} if(wn) rec("warn",x.q.i,x.q.mDir,r);
+      return `<div class="row ${r||""}"><div class="what">${esc(pickText(x.g,x.q))} <span class="sub">· ${TIER[x.q.tier]}</span>${premTag(s,x)}${coreTag(x.q)}${warnTag(s,x.g)}${q4Tag(x.q)}</div><span class="act">${act!==undefined?"actual "+act:"pending"}</span>${r?`<span class="res ${r}">${r==="W"?"WON":r==="L"?"LOST":"PUSH"}</span>`:"<span></span>"}</div>`}).join("");
     nights.push({d,N});
     html+=`<div class="day"><h3>${slateLabel(d,true)}</h3><div class="rows">${rows||'<div class="sub">No game qualified.</div>'}</div></div>`;
   }
   const tile=(k,a,s)=>{const n=a[0]+a[1]; return `<div class="tile"><div class="k">${k}</div><div class="v">${a[0]}–${a[1]}${a[2]?"–"+a[2]:""}</div><div class="s">${n?Math.round(a[0]/n*1000)/10+"% · ":""}${a[3]>=0?"+":""}${a[3].toFixed(2)} units at −110 · ${s}</div></div>`};
-  $("tiles").innerHTML=tile("Final picks",T.fin,"one per game")+tile("⭐ Core picks",T.core,"final picks, model 1+ pt from line")+tile("Best bets",T.best,"⭐ Core without ⚠️ big absences")+tile("Best bets+",T.bestp,"⭐ Core; ⚠️ drops Leans only")+tile("Model BET picks",T.bet,"every quarter rated BET")+tile("Classic top picks",T.cls,"top total per game")+`<div class="tile"><div class="k">Break-even</div><div class="v">52.4%</div><div class="s">needed at −110 odds. Judge after 150+ picks.</div></div>`;
+  $("tiles").innerHTML=tile("💎 Premium",T.prem,"Best bets+ with SD ≤ 5 or Good/Strong, no Q4 OVER")+tile("Final picks",T.fin,"one per game")+tile("⭐ Core picks",T.core,"final picks, model 1+ pt from line")+tile("Best bets",T.best,"⭐ Core without ⚠️ big absences")+tile("Best bets+",T.bestp,"⭐ Core; ⚠️ drops Leans only")+tile("Model BET picks",T.bet,"every quarter rated BET")+tile("Classic top picks",T.cls,"top total per game")+`<div class="tile"><div class="k">Break-even</div><div class="v">52.4%</div><div class="s">needed at −110 odds. Judge after 150+ picks.</div></div>`;
   const cell=(f)=>{const a=log.filter(f); const w=a.filter(x=>x.r==="W").length, l=a.filter(x=>x.r==="L").length, n=w+l;
     return `<td class="${n<20?"lowN":""}">${n?`${w}–${l} · ${Math.round(w/n*100)}%`:"–"}</td>`;};
-  const kinds=[["fin","Final picks"],["core","⭐ Core finals"],["noncore","Non-core finals"],["best","Best bets (⭐, no ⚠️)"],["bestp","Best bets+ (⚠️ drops Leans only)"],["warn","⚠️ Finals with big absences"],["bet","Model BET"],["cls","Classic top"]];
+  const kinds=[["fin","Final picks"],["core","⭐ Core finals"],["noncore","Non-core finals"],["best","Best bets (⭐, no ⚠️)"],["bestp","Best bets+ (⚠️ drops Leans only)"],["prem","💎 Premium"],["warn","⚠️ Finals with big absences"],["bet","Model BET"],["cls","Classic top"]];
   const cols=[["All",x=>true],["Q1",x=>x.qi===0],["Q2",x=>x.qi===1],["Q3",x=>x.qi===2],["Q4",x=>x.qi===3],["OVER",x=>x.dir==="OVER"],["UNDER",x=>x.dir==="UNDER"]];
   $("breakdown").innerHTML=log.length?`<div class="bd"><h3>Win rate by quarter and by over / under</h3>
     <div class="tbl"><table><thead><tr><th>Picks</th>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>
     ${kinds.map(k=>`<tr><td class="lbl">${k[1]}</td>${cols.map(c=>cell(x=>x.kind===k[0]&&c[1](x))).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="sub" style="margin-top:6px">Wins–losses · win %. Pushes not counted. Grey = fewer than 20 picks, too few to read anything into yet.</div></div>`:"";
   $("accum").innerHTML=accumHTML(nights);
+  $("premlog").innerHTML=premLogHTML(premList);
   $("days").innerHTML=html||`<div class="empty">No graded nights yet. Results appear the morning after you save lines for a slate.</div>`;
 }
 
-/* ---------- staking plan (recommendation from Nov 25) ---------- */
-function stakePlan(n){
-  const pr=n===0?"<b>No best bets tonight.</b> Skip, or a token stake only."
-   :n===1?"<b>1 best bet → a single.</b> Stake 2 units."
-   :n===2?"<b>2 best bets → one double.</b> Stake 2 units."
-   :n===3?"<b>3 best bets → System 2/3</b> (3 doubles). Stake 3 units in total (1 per double). Optional: a 3-pick accumulator on top for ¾ unit (¼ of the stake)."
-   :`<b>${n} best bets → System 2/${n}</b> (${n*(n-1)/2} doubles). Stake 3 units in total, split evenly across the doubles. Optional: the full ${n}-pick accumulator on top for ¾ unit (¼ of the stake).`;
-  return `<div class="plan"><div class="k">How to stake tonight</div><div>${pr}</div>
-    <div class="sub">1 unit = 2% of your bankroll (recalculate weekly). Best bets only. With 3+ picks, use SportyBet's System tab. Same stake after a loss; never chase. Stop and review if the bankroll falls 30%.</div></div>`;
+/* ---------- staking plan (Premium playbook from Dec 6) ---------- */
+function stakePlan(n,other){
+  const pr=n===0?"<b>No 💎 Premium picks tonight.</b> Skip, or a token stake only."
+   :n===1?"<b>1 💎 Premium → a single.</b> Stake 1.5 units."
+   :n===2?"<b>2 💎 Premium → one double.</b> Stake 1.5 units."
+   :n===3?"<b>3 💎 Premium → System 2/3</b> (3 doubles). Stake 3 units in total (1 per double). Optional: the 3-pick accumulator on top for ¾ unit."
+   :`<b>${n} 💎 Premium → System 2/${n}</b> (${n*(n-1)/2} doubles). Stake 3 units in total, split evenly. Optional: the full ${n}-pick accumulator on top for ¾ unit.`;
+  const ot= other?`<div style="margin-top:4px">Other best bets+ tonight (${other}): ½ unit each as singles, or skip them.</div>`:"";
+  return `<div class="plan"><div class="k">How to stake tonight</div><div>${pr}</div>${ot}
+    <div class="sub">1 unit = 2% of your bankroll (recalculate weekly). Never bet non-core picks, ⚠️ Leans or Q4 OVERs. With 3+ picks, use SportyBet's System tab. Same stake after a loss; never chase. Stop and review if the bankroll falls 30%.</div></div>`;
+}
+
+/* ---------- Premium log ---------- */
+function premLogHTML(list){
+  if(!list.length) return "";
+  const g=list.filter(x=>x.r==="W"||x.r==="L"); const w=g.filter(x=>x.r==="W").length, l=g.length-w; const u=w*(LEG_ODDS-1)-l;
+  const rows=list.slice().sort((a,b)=>a.d<b.d?1:-1).map(x=>`<tr class="${x.r||""}"><td>${slateLabel(x.d,false)}</td><td class="lbl">${esc(x.text)}</td><td>${x.tier}</td><td>${x.sd}</td><td>${x.edge>0?"+":""}${r1(x.edge)}</td><td>${x.act!==undefined?x.act:"–"}</td><td>${x.r?`<span class="res ${x.r}">${x.r==="W"?"WON":x.r==="L"?"LOST":"PUSH"}</span>`:"pending"}</td></tr>`).join("");
+  return `<div class="bd"><h3>💎 Premium picks, one by one</h3>
+    <div class="sub" style="margin-bottom:6px"><b>${w}–${l}</b>${w+l?` · ${Math.round(w/(w+l)*100)}%`:""} · ${u>=0?"+":""}${u.toFixed(1)} units at ${LEG_ODDS} odds (1 unit per pick). Premium = best bets+ whose classic SD is 5 or less, or that are Good/Strong; never a Q4 OVER. Nights before Dec 6 are recomputed with this rule.</div>
+    <div class="tbl"><table class="plog"><thead><tr><th>Night</th><th>Pick</th><th>Tier</th><th>SD</th><th>Model edge</th><th>Actual</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 /* ---------- accumulator analysis ---------- */
 const LEG_ODDS=1.85; // typical SportyBet quarter odds
 function accumHTML(nights){
-  const groups=[["best","Best bets (⭐, no ⚠️)"],["bestp","Best bets+ (⚠️ drops Leans only)"],["core","⭐ Core finals"],["fin","All final picks"],["bet","Model BET"],["cls","Classic top"]];
+  const groups=[["prem","💎 Premium"],["best","Best bets (⭐, no ⚠️)"],["bestp","Best bets+ (⚠️ drops Leans only)"],["core","⭐ Core finals"],["fin","All final picks"],["bet","Model BET"],["cls","Classic top"]];
   const done=nights.filter(n=>Object.values(n.N).every(a=>a.every(r=>r))).sort((a,b)=>a.d<b.d?-1:1); // fully graded nights, oldest first
   const stat=k=>{ let nw=0,nl=0,acc=0,sw=0,sl=0,sing=0,singN=0,legs=0,np=0,best=0,run=0,maxDD=0,dbl=0; const strip=[];
     for(const n of done){ const a=n.N[k]; if(!a.length) continue; np++; legs+=a.length;
