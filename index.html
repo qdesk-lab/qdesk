@@ -151,7 +151,7 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
         <li><b>Model:</b> each team's offence and defence per quarter (recent games count more, only 40% of a team's own quarter pattern is kept because most of it is noise). If you enter the full-game total, the four quarters are scaled to add up to it. A quarter is a <b>BET</b> when the model gives it at least 55% to beat the line.</li>
         <li><b>Classic:</b> Henry's original method, unchanged: 3 H2H games + 2 games against a common opponent + season average, SD score (most consistent = 4) plus mean score (furthest from the line = 4). The highest total is the top pick.</li>
         <li><b>Final picks:</b> one per game, only where both methods point the same way. <b>Strong</b> = model BET and classic's top pick. <b>Good</b> = model BET and classic agrees. <b>Lean</b> = both agree, smaller edge. <b>⭐ Core</b> = a final pick where the model is at least 1 point from the line; so far these have done much better than picks where the model sits on the line, so the Results page tracks them separately. <b>⚠️</b> = one of the teams is newly missing players worth 15+ points a game (from the injury box); the model can't see that, and those picks have done much worse. <b>Best bets</b> = ⭐ Core picks without ⚠️. <b>💎 Premium</b> (from Dec 6) = best bets+ whose quarter is consistent (classic SD 5 or less) or that are Good/Strong. These are the picks to stake on; the staking box is built around them. <b>Best bets+</b> (tracked from Dec 6) = the same, except the ⚠️ only drops <i>Lean</i> picks: Good and Strong picks stay in even with big absences, because their larger edge has held up so far. The Results page tracks both so the better rule can be chosen at the checkpoint.</li>
-        <li><b>How to stake:</b> bet only the best bets. 1 unit = 2% of your bankroll, recalculated weekly. <b>1 best bet</b> → a single (2 units). <b>2</b> → one double (2 units). <b>3 or 4</b> → a <b>System 2/3 or 2/4</b> bet, which places every possible double (3 or 6 of them), 3 units in total, plus, if you like, the full accumulator for ¼ of the stake. Doubles pay about 3.4 odds; with 3 or 4 picks you still make a profit when one pick loses (and break even or lose a little when two of four lose), whereas one accumulator loses everything on any miss. Same stake after a loss; stop and review if the bankroll falls 30%. The Results page's accumulator table compares singles, doubles and accumulators on the real picks.</li>
+        <li><b>How to stake:</b> two slips a night. <b>Slip 1:</b> all 💎 Premium picks together on one slip, at your full stake (for example ₦30,000). <b>Slip 2:</b> all best bets+ picks together on one slip (Premium plus the other Core picks without a ⚠️ on a Lean), at about ⅓ of the Premium stake (for example ₦10,000). If best bets+ are the same picks as Premium, there is no second slip. Keep stakes the same after a loss, never bet non-core picks or ⚠️ Leans, and stop to review if the bankroll falls 25%. The Results page's accumulator table and Premium log show how each slip has done.</li>
         <li><b>Injury impact:</b> points per game of injured players. <b>NEW absences</b> played in the team's last 5 games, so the model's ratings still count them: the real total may be lower than the model thinks. <b>Already out</b> players have been missing for a while, so the ratings already reflect it. The book's game total includes all of this.</li>
         <li><b>Skipped games:</b> if the model's own full-game total is 8+ points away from the book's total, the book knows something (injuries, rest) and the game is left out. Check the injury report before betting.</li>
       </ul>
@@ -255,11 +255,11 @@ function renderToday(){
     ${fp.length?`<ol class="picks">${fp.map((x,k)=>{const res=grade(x.q.mDir,x.q.line,(R[x.g.key]||[])[x.q.i]);
       return `<li class="pick"><span class="n">${k+1}</span><div class="what">${esc(pickText(x.g,x.q))}${premTag(s,x)}${coreTag(x.q)}${warnTag(s,x.g)}${q4Tag(x.q)}<div class="why">Model ${r1(x.q.proj)} (${x.q.edge>0?"+":""}${r1(x.q.edge)}, ${Math.round(x.q.p*100)}%) · Classic ${r1(x.q.cmean)} (SD ${x.q.sd})${x.q.cTop?" · classic top pick":""}</div></div>
       ${res?`<span class="res ${res}">${res==="W"?"WON":res==="L"?"LOST":"PUSH"}</span>`:`<span class="tier t${x.q.tier}">${TIER[x.q.tier]}</span>`}</li>`}).join("")}</ol>
-      <button class="copy" id="copyBtn" type="button">Copy list</button> <button class="copy" id="copyPrem" type="button">Copy 💎 Premium</button> <button class="copy" id="copyCore" type="button">Copy best bets (⭐, no ⚠️)</button>`:""}
-    ${anyLines?stakePlan(fp.filter(x=>isPremium(s,x)).length,fp.filter(x=>isBestPlus(s,x)&&!isPremium(s,x)).length):""}</div>`;
+      <button class="copy" id="copyBtn" type="button">Copy list</button> <button class="copy" id="copyPrem" type="button">Copy 💎 Premium</button> <button class="copy" id="copyBP" type="button">Copy best bets+</button> <button class="copy" id="copyCore" type="button">Copy best bets (⭐, no ⚠️)</button>`:""}
+    ${anyLines?stakePlan(fp.filter(x=>isPremium(s,x)).length,fp.filter(x=>isBestPlus(s,x)).length):""}</div>`;
   const copyL=(btn,list)=>{if(!btn)return; btn.onclick=()=>{const txt=list.map((x,k)=>`${k+1}. ${pickText(x.g,x.q)}${isCore(x.q)?" ⭐":""}`).join("\n");
     navigator.clipboard.writeText(txt||"No Core picks tonight").then(()=>btn.textContent="Copied").catch(()=>{btn.textContent="Select the list above to copy"});};};
-  copyL($("copyBtn"),fp); copyL($("copyCore"),fp.filter(x=>isBest(s,x))); copyL($("copyPrem"),fp.filter(x=>isPremium(s,x)));
+  copyL($("copyBtn"),fp); copyL($("copyCore"),fp.filter(x=>isBest(s,x))); copyL($("copyPrem"),fp.filter(x=>isPremium(s,x))); copyL($("copyBP"),fp.filter(x=>isBestPlus(s,x)));
   // keep anything typed but not yet saved when the page refreshes from the database
   const drafts={}; if(state.draftDate===s.date) document.querySelectorAll(".lines input").forEach(i=>drafts[i.id]=i.value);
   const focused=document.activeElement&&document.activeElement.id;
@@ -346,15 +346,17 @@ function renderResults(){
 }
 
 /* ---------- staking plan (Premium playbook from Dec 6) ---------- */
-function stakePlan(n,other){
-  const pr=n===0?"<b>No 💎 Premium picks tonight.</b> Skip, or a token stake only."
-   :n===1?"<b>1 💎 Premium → a single.</b> Stake 1.5 units."
-   :n===2?"<b>2 💎 Premium → one double.</b> Stake 1.5 units."
-   :n===3?"<b>3 💎 Premium → System 2/3</b> (3 doubles). Stake 3 units in total (1 per double). Optional: the 3-pick accumulator on top for ¾ unit."
-   :`<b>${n} 💎 Premium → System 2/${n}</b> (${n*(n-1)/2} doubles). Stake 3 units in total, split evenly. Optional: the full ${n}-pick accumulator on top for ¾ unit.`;
-  const ot= other?`<div style="margin-top:4px">Other best bets+ tonight (${other}): ½ unit each as singles, or skip them.</div>`:"";
-  return `<div class="plan"><div class="k">How to stake tonight</div><div>${pr}</div>${ot}
-    <div class="sub">1 unit = 2% of your bankroll (recalculate weekly). Never bet non-core picks or ⚠️ Leans. With 3+ picks, use SportyBet's System tab. Same stake after a loss; never chase. Stop and review if the bankroll falls 30%.</div></div>`;
+function stakePlan(n,m){ // n = 💎 Premium picks, m = best bets+ picks (Premium is part of best bets+). Playbook agreed Dec 6.
+  const odds=k=>Math.pow(LEG_ODDS,k).toFixed(2);
+  const slipName=k=>k===1?"a single":k===2?"a double":`a ${k}-pick accumulator`;
+  const main= n? `<div><b>Slip 1 · 💎 Premium:</b> ${n===1?"the Premium pick as":`all ${n} Premium picks on one slip,`} ${slipName(n)} (≈${odds(n)} odds). <b>Full stake</b>, e.g. ₦30,000.</div>`
+               : `<div><b>No 💎 Premium picks tonight.</b> No main slip.</div>`;
+  const side= m>n ? `<div style="margin-top:4px"><b>Slip 2 · Best bets+:</b> all ${m} best bets+ picks on one slip, ${slipName(m)} (≈${odds(m)} odds). Stake <b>about ⅓ of the Premium stake</b>, e.g. ₦10,000.</div>`
+             : m&&n ? `<div style="margin-top:4px"><b>Slip 2:</b> tonight's best bets+ are the same picks as Premium, so there's no separate side slip.</div>`
+             : "";
+  const none= !n&&!m ? `<div style="margin-top:4px">Nothing qualifies tonight. Skip, or a token stake only.</div>`:"";
+  return `<div class="plan"><div class="k">How to stake tonight</div>${main}${side}${none}
+    <div class="sub">Use the copy buttons above for each slip. Keep the same stakes after a losing night; never chase. Never bet non-core picks or ⚠️ Leans. Stop and review if the bankroll falls 25%.</div></div>`;
 }
 
 /* ---------- Premium log ---------- */
