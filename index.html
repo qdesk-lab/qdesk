@@ -214,7 +214,7 @@ function finalPicks(date){
 function grade(dir,line,act){ if(act===undefined||act===null) return null; if(act===line) return "P"; return (act>line)===(dir==="OVER")?"W":"L"}
 const TIER=["","Lean","Good","Strong"];
 const CORE_EDGE=1.0; // core = final pick where the model is at least 1 point from the line (tracking rule from Nov 18)
-const isCore=q=>Math.abs(q.edge)>=CORE_EDGE;
+const isCore=q=>r1(Math.abs(q.edge))>=CORE_EDGE; // uses the edge as shown (1 decimal), so a displayed 1.0 counts (Dec 6)
 const coreTag=q=>isCore(q)?'<span class="core">⭐ Core</span>':"";
 const ABS_PPG=15; // warning = a team newly missing 15+ ppg (from the injury box); tracking rule from Nov 18
 const newAbs=(s,g)=>{const t=((s&&s.impact)||{})[g.key]||""; return Math.max(0,...[...t.matchAll(/NEW absences -([\d.]+)/g)].map(m=>+m[1]));};
