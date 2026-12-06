@@ -232,8 +232,8 @@ const pickText=(g,q)=>`${g.away} @ ${g.home} — Q${q.i+1} ${q.mDir} ${q.line}`;
 const TZ="Europe/Lisbon";
 function tipDate(t){ if(!t) return null; const d=new Date(String(t).replace(/\.\d+/,"").replace(/([+-]\d\d)(\d\d)$/,"$1:$2")); return isNaN(d)?null:d; }
 function tipUK(t){ const d=tipDate(t); if(!d) return ""; return "Tip-off "+d.toLocaleString("en-GB",{timeZone:TZ,weekday:"short",hour:"2-digit",minute:"2-digit"})+" Lisbon"; }
-function slateLabel(date,long){ const s=state.slates[date]; const ts=(s&&s.games||[]).map(g=>tipDate(g.tip)).filter(Boolean).sort((a,b)=>a-b);
-  const d=ts[0]||new Date(date+"T23:00:00Z"); return d.toLocaleDateString("en-GB",{timeZone:TZ,weekday:long?"long":"short",day:"numeric",month:long?"long":"short"}); }
+function slateLabel(date,long){ // the game night's own date (each night has one label; tip times are still shown in Lisbon time)
+  const d=new Date(date+"T12:00:00Z"); return d.toLocaleDateString("en-GB",{timeZone:"UTC",weekday:long?"long":"short",day:"numeric",month:long?"long":"short"})+(long?" night":""); }
 function lisbonStamp(u){ const d=new Date(String(u||"").replace(" UTC","Z").replace(" ","T")); return isNaN(d)?(u||""):d.toLocaleString("en-GB",{timeZone:TZ,day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" Lisbon"; }
 function renderDates(){
   const ds=Object.keys(state.slates).sort().reverse();
