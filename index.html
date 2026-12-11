@@ -110,6 +110,8 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
 .bd td.lowN{color:var(--muted)}
 .how{max-width:68ch;display:grid;gap:12px;margin-top:20px}
 .how p,.how li{color:var(--ink)}
+.league{display:inline-flex;gap:4px;margin-left:auto}.league button{font:inherit;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}.league button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lgnote{margin:0 0 12px;padding:10px 12px;border-radius:10px;border:1px dashed var(--line);font-size:13px}
 .empty{padding:28px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:12px}
 @media (max-width:640px){.lines{grid-template-columns:repeat(3,minmax(0,1fr))}.lines .savebox{grid-column:1/-1}.pick .what{font-size:18px}}
 @media (prefers-reduced-motion:no-preference){.pick,.row{transition:background .2s}}
@@ -122,6 +124,7 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
     <a href="#results" id="nav-results">Results</a>
     <a href="#how" id="nav-how">How it works</a>
   </nav>
+  <div class="league" role="group" aria-label="League"><button type="button" data-lg="nba">NBA</button><button type="button" data-lg="nbl">NBL 🇦🇺</button></div>
 </div></header>
 
 <main class="wrap">
@@ -132,6 +135,7 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
       <span class="sub" id="updated"></span>
     </div>
     <div id="status" class="note" hidden></div>
+    <div id="lgNote" class="lgnote" hidden></div>
     <div id="ticket"></div>
     <div class="games" id="games"></div>
   </section>
@@ -161,8 +165,13 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
 </main>
 
 <script>
-const C=0.40, BET_P=0.55, NEWS_Z=0.5, GAP=8, SIG=[8.5,8.6,8.6,9.0];
-const state={slates:{},lines:{},results:{},sel:null,canWrite:true,db:null,ready:{s:false,l:false,r:false}};
+const C=0.40, BET_P=0.55, NEWS_Z=0.5;
+// NBL (Australia, 10-minute quarters) added Dec 11: same method; sigma and skip gap from the 2024-27 NBL backtest
+const LEAGUES={nba:{name:"NBA",sig:[8.5,8.6,8.6,9.0],gap:8,pre:""},nbl:{name:"NBL",sig:[6.9,6.8,6.6,7.3],gap:7,pre:"nbl_"}};
+let SIG=LEAGUES.nba.sig, GAP=LEAGUES.nba.gap;
+const state={slates:{},lines:{},results:{},sel:null,canWrite:true,db:null,ready:{s:false,l:false,r:false},league:"nba",
+  D:{nba:{slates:{},lines:{},results:{},ready:{s:false,l:false,r:false}},nbl:{slates:{},lines:{},results:{},ready:{s:false,l:false,r:false}}}};
+try{ const v=localStorage.getItem("qld-league"); if(v==="nbl") state.league="nbl"; }catch(e){}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const r1=x=>Math.round(x*10)/10;
@@ -244,7 +253,7 @@ function renderDates(){
 function renderToday(){
   renderDates();
   const s=state.slates[state.sel];
-  if(!s){ $("ticket").innerHTML=""; $("games").innerHTML=state.ready.s?`<div class="empty">No slate posted yet. Tonight's games are posted every day at about 3:30 p.m. (Lisbon/UK time).</div>`:`<div class="empty">Loading tonight's games…</div>`; $("updated").textContent=""; return; }
+  if(!s){ $("ticket").innerHTML=""; $("games").innerHTML=state.ready.s?`<div class="empty">${state.league==="nbl"?"No NBL slate posted yet. NBL games are posted the evening before they tip off (about 8:30 p.m. Lisbon time); the NBL plays mostly Thursday to Sunday.":"No slate posted yet. Tonight's games are posted every day at about 3:30 p.m. (Lisbon/UK time)."}</div>`:`<div class="empty">Loading tonight's games…</div>`; $("updated").textContent=""; return; }
   $("updated").textContent=`Posted ${lisbonStamp(s.updated)}`+($("updated").dataset.sync?` · picks synced ${lisbonStamp($("updated").dataset.sync)}`:"");
   const L=(state.lines[s.date]||{}).games||{};
   const R=(state.results[s.date]||{}).games||{};
@@ -356,7 +365,7 @@ function stakePlan(n,m){ // n = 💎 Premium picks, m = best bets+ picks (Premiu
              : "";
   const none= !n&&!m ? `<div style="margin-top:4px">Nothing qualifies tonight. Skip, or a token stake only.</div>`:"";
   return `<div class="plan"><div class="k">How to stake tonight</div>${main}${side}${none}
-    <div class="sub">Use the copy buttons above for each slip. Keep the same stakes after a losing night; never chase. Never bet non-core picks or ⚠️ Leans. Stop and review if the bankroll falls 25%.</div></div>`;
+    ${state.league==="nbl"?`<div style="margin-top:4px"><b>NBL test phase:</b> use about a quarter of your usual NBA stakes until the NBL Results page has 40–50 graded picks.</div>`:""}<div class="sub">Use the copy buttons above for each slip. Keep the same stakes after a losing night; never chase. Never bet non-core picks or ⚠️ Leans. Stop and review if the bankroll falls 25%.</div></div>`;
 }
 
 /* ---------- Premium log ---------- */
@@ -394,6 +403,15 @@ function accumHTML(nights){
     ${b.np?`<div class="strip"><span class="sub">Best-bet slip by night (picks won / picks):</span> ${b.strip.join(" ")}</div>`:""}</div>`:"";
 }
 
+/* ---------- league switch ---------- */
+function useLeague(lg){ const L=LEAGUES[lg]; state.league=lg; SIG=L.sig; GAP=L.gap;
+  const d=state.D[lg]; state.slates=d.slates; state.lines=d.lines; state.results=d.results; state.ready=d.ready;
+  document.querySelectorAll(".league button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lg===lg?"true":"false"));
+  const n=$("lgNote"); if(n){ n.hidden=lg!=="nbl"; n.innerHTML=lg==="nbl"?"<b>NBL (Australia) · test phase.</b> Same two methods and rules as the NBA, adapted to 10-minute quarters. NBL games tip off in the Lisbon morning, so the slate is posted the evening before (about 8:30 p.m.) and lines should be entered that evening. There is no NBL injury feed, so there is no injury box or ⚠️: check team news yourself. The model has not yet been tested against real NBL bookmaker lines, so stake small until the Results page has 40–50 graded picks.":""; } }
+function setLeague(lg){ if(lg===state.league) return; state.sel=null; useLeague(lg); try{localStorage.setItem("qld-league",lg);}catch(e){} render(); }
+document.querySelectorAll(".league button").forEach(b=>b.addEventListener("click",()=>setLeague(b.dataset.lg)));
+useLeague(state.league);
+
 /* ---------- routing & data ---------- */
 function route(){
   const h=(location.hash||"#today").slice(1); const v=["today","results","how"].includes(h)?h:"today";
@@ -411,8 +429,10 @@ route();
   try{
     const r=await fetch("data.json?t="+Date.now(),{cache:"no-store"});
     const d=await r.json();
-    state.slates=d.slates||{}; state.lines=d.lines||{}; state.results=d.results||{};
-    state.ready={s:true,l:true,r:true};
+    const rd={s:true,l:true,r:true};
+    state.D.nba={slates:d.slates||{},lines:d.lines||{},results:d.results||{},ready:rd};
+    state.D.nbl={slates:d.nbl_slates||{},lines:d.nbl_lines||{},results:d.nbl_results||{},ready:rd};
+    useLeague(state.league);
     if(d.syncedAt){ $("updated").dataset.sync=d.syncedAt; }
     render();
   }catch(e){ st.hidden=false; st.className="note warn"; st.textContent="Couldn't load the picks right now. Refresh in a minute."; }
