@@ -349,7 +349,7 @@ function renderResults(){
     <div class="tbl"><table><thead><tr><th>Picks</th>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>
     ${kinds.map(k=>`<tr><td class="lbl">${k[1]}</td>${cols.map(c=>cell(x=>x.kind===k[0]&&c[1](x))).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="sub" style="margin-top:6px">Wins–losses · win %. Pushes not counted. Grey = fewer than 20 picks, too few to read anything into yet.</div></div>`:"";
-  $("accum").innerHTML=accumHTML(nights);
+  $("accum").innerHTML=state.league==="nba"?"":accumHTML(nights); // accumulator table hidden on the NBA page at Henry's request (Dec 11)
   $("premlog").innerHTML=premLogHTML(premList);
   $("days").innerHTML=html||`<div class="empty">No graded nights yet. Results appear the morning after you save lines for a slate.</div>`;
 }
