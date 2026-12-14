@@ -123,7 +123,6 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
   <nav aria-label="Sections">
     <a href="#today" id="nav-today">Tonight</a>
     <a href="#results" id="nav-results">Results</a>
-    <a href="#how" id="nav-how">How it works</a>
   </nav>
   <div class="league" role="group" aria-label="League"><button type="button" data-lg="nba">NBA</button><button type="button" data-lg="nbl">NBL 🇦🇺</button><button type="button" data-lg="el">EuroLeague 🇪🇺</button></div>
 </div></header>
@@ -147,21 +146,6 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
     <div id="accum"></div>
     <div id="premlog"></div>
     <div id="days"></div>
-  </section>
-  <section id="v-how" hidden>
-    <div class="how">
-      <h2>How it works</h2>
-      <p>Every day at about 3:30 p.m. (Lisbon/UK time) the site posts tonight's games with two independent projections for every quarter and the latest injury news, and refreshes them at about 7:30 p.m. for late injury updates. At about 6 a.m. and 8 a.m. it checks the final scores and grades the night's picks.</p>
-      <ul>
-        <li><b>Model:</b> each team's offence and defence per quarter (recent games count more, only 40% of a team's own quarter pattern is kept because most of it is noise). If you enter the full-game total, the four quarters are scaled to add up to it. A quarter is a <b>BET</b> when the model gives it at least 55% to beat the line.</li>
-        <li><b>Classic:</b> Henry's original method, unchanged: 3 H2H games + 2 games against a common opponent + season average, SD score (most consistent = 4) plus mean score (furthest from the line = 4). The highest total is the top pick.</li>
-        <li><b>Final picks:</b> one per game, only where both methods point the same way. <b>Strong</b> = model BET and classic's top pick. <b>Good</b> = model BET and classic agrees. <b>Lean</b> = both agree, smaller edge. <b>⭐ Core</b> = a final pick where the model is at least 1 point from the line; so far these have done much better than picks where the model sits on the line, so the Results page tracks them separately. <b>⚠️</b> = one of the teams is newly missing players worth 15+ points a game (from the injury box); the model can't see that, and those picks have done much worse. <b>Best bets</b> = ⭐ Core picks without ⚠️. <b>💎 Premium</b> (from Dec 6) = best bets+ whose quarter is consistent (classic SD 5 or less) or that are Good/Strong with SD 8 or less (from Dec 12). These are the picks to stake on; the staking box is built around them. <b>Best bets+</b> (tracked from Dec 6) = the same, except the ⚠️ only drops <i>Lean</i> picks: Good and Strong picks stay in even with big absences, because their larger edge has held up so far. The Results page tracks both so the better rule can be chosen at the checkpoint.</li>
-        <li><b>How to stake:</b> two slips a night. <b>Slip 1:</b> all 💎 Premium picks together on one slip, at your full stake (for example ₦30,000). <b>Slip 2:</b> all best bets+ picks together on one slip (Premium plus the other Core picks without a ⚠️ on a Lean), at about ⅓ of the Premium stake (for example ₦10,000). If best bets+ are the same picks as Premium, there is no second slip. Keep stakes the same after a loss, never bet non-core picks or ⚠️ Leans, and stop to review if the bankroll falls 25%. The Results page's accumulator table and Premium log show how each slip has done.</li>
-        <li><b>Injury impact:</b> points per game of injured players. <b>NEW absences</b> played in the team's last 5 games, so the model's ratings still count them: the real total may be lower than the model thinks. <b>Already out</b> players have been missing for a while, so the ratings already reflect it. The book's game total includes all of this.</li>
-        <li><b>Skipped games:</b> if the model's own full-game total is 8+ points away from the book's total, the book knows something (injuries, rest) and the game is left out. Check the injury report before betting.</li>
-      </ul>
-      <p class="sub">This is the public, read-only copy. It refreshes about every hour in the evening and after the morning grading. Predictions are statistical and for information only. No outcome is guaranteed. 18+. Bet only what you can afford to lose.</p>
-    </div>
   </section>
 </main>
 
@@ -417,8 +401,8 @@ useLeague(state.league);
 
 /* ---------- routing & data ---------- */
 function route(){
-  const h=(location.hash||"#today").slice(1); const v=["today","results","how"].includes(h)?h:"today";
-  for(const k of ["today","results","how"]){ $("v-"+k).hidden=k!==v; const a=$("nav-"+k); if(k===v)a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); }
+  const h=(location.hash||"#today").slice(1); const v=["today","results"].includes(h)?h:"today";
+  for(const k of ["today","results"]){ $("v-"+k).hidden=k!==v; const a=$("nav-"+k); if(k===v)a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); }
   render();
 }
 function render(){ if(!$("v-today").hidden) renderToday(); if(!$("v-results").hidden) renderResults(); }
