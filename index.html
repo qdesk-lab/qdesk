@@ -61,6 +61,7 @@ select{padding:6px 10px}
 .core{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;padding:1px 7px;border-radius:999px;background:#f5c542;color:#141a2a;margin-left:6px;vertical-align:1px;white-space:nowrap}
 :root[data-theme="dark"] .ticket .t2{color:#141a2a}
 .res{font-family:var(--f-display);font-weight:700;font-size:14px;padding:3px 9px;border-radius:999px}
+.res.LIVE{background:var(--chip);color:var(--over);animation:lvp 2s ease-in-out infinite} @keyframes lvp{50%{opacity:.55}} .res small{font-size:10px;font-weight:600;opacity:.8}
 .res.W{background:var(--win-bg);color:var(--win)} .res.L{background:var(--loss-bg);color:var(--loss)} .res.P{background:var(--chip);color:var(--push)}
 .ticket .copy{margin-top:12px;font:600 13px var(--f-body);background:transparent;color:inherit;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:6px 12px;cursor:pointer}
 /* Game cards */
@@ -262,9 +263,9 @@ function renderToday(){
   const anyLines=s.games.some(g=>L[g.key]&&(L[g.key].q||[]).some(v=>num(v)!==null));
   $("ticket").innerHTML=`<div class="ticket"><h2>Final picks</h2>
     <div class="sub">${anyLines? `${fp.length} of ${s.games.length} games qualify · ${fp.filter(x=>isCore(x.q)).length} ⭐ Core (model 1+ pt from line) · ${fp.filter(x=>isBest(s,x)).length} best bets (⭐ without ⚠️) · <b>${fp.filter(x=>isPremium(s,x)).length} 💎 Premium</b> · both methods must agree`:"Tonight's lines haven't been entered yet. Picks appear here once they are entered (usually by early evening, Lisbon time)."}</div>
-    ${fp.length?`<ol class="picks">${fp.map((x,k)=>{const res=grade(x.q.mDir,x.q.line,(R[x.g.key]||[])[x.q.i]);
-      return `<li class="pick"><span class="n">${k+1}</span><div class="what">${esc(pickText(x.g,x.q))}${premTag(s,x)}${coreTag(x.q)}${warnTag(s,x.g)}${q4Tag(x.q)}<div class="why">Model ${r1(x.q.proj)} (${x.q.edge>0?"+":""}${r1(x.q.edge)}, ${Math.round(x.q.p*100)}%) · Classic ${r1(x.q.cmean)} (SD ${x.q.sd})${x.q.cTop?" · classic top pick":""}</div></div>
-      ${res?`<span class="res ${res}">${res==="W"?"WON":res==="L"?"LOST":"PUSH"}</span>`:`<span class="tier t${x.q.tier}">${TIER[x.q.tier]}</span>`}</li>`}).join("")}</ol>
+    ${fp.length?`<ol class="picks">${fp.map((x,k)=>{const off=(R[x.g.key]||[])[x.q.i], lv=(state.live[s.date]||{})[x.g.key], la=(off==null&&lv)?lv.q[x.q.i]:null; const res=grade(x.q.mDir,x.q.line,off!=null?off:la); const isLive=off==null&&la!=null; const cur=(!res&&off==null&&lv&&lv.cur&&lv.cur.i===x.q.i)?lv.cur:null;
+      return `<li class="pick"><span class="n">${k+1}</span><div class="what">${esc(pickText(x.g,x.q))}${premTag(s,x)}${coreTag(x.q)}${warnTag(s,x.g)}${q4Tag(x.q)}<div class="why">Model ${r1(x.q.proj)} (${x.q.edge>0?"+":""}${r1(x.q.edge)}, ${Math.round(x.q.p*100)}%) · Classic ${r1(x.q.cmean)} (SD ${x.q.sd})${x.q.cTop?" · classic top pick":""}${cur?` · <b>Q${cur.i+1} in play: ${cur.so} so far${cur.clock?`, ${esc(cur.clock)} left`:""}</b>`:isLive?` · Q${x.q.i+1} finished ${la} (live)`:""}</div></div>
+      ${res?`<span class="res ${res}">${res==="W"?"WON":res==="L"?"LOST":"PUSH"}${isLive?" <small>live</small>":""}</span>`:cur?`<span class="res LIVE">LIVE ${cur.so}</span>`:`<span class="tier t${x.q.tier}">${TIER[x.q.tier]}</span>`}</li>`}).join("")}</ol>${liveNote(s)}
       <button class="copy" id="copyBtn" type="button">Copy list</button> <button class="copy" id="copyPrem" type="button">Copy 💎 Premium</button> <button class="copy" id="copyBP" type="button">Copy best bets+</button> <button class="copy" id="copyCore" type="button">Copy best bets (⭐, no ⚠️)</button>`:""}
     ${anyLines?stakePlan(fp.filter(x=>isPremium(s,x)).length,fp.filter(x=>isBestPlus(s,x)).length):""}</div>`;
   const copyL=(btn,list)=>{if(!btn)return; btn.onclick=()=>{const txt=list.map((x,k)=>`${k+1}. ${pickText(x.g,x.q)}${isCore(x.q)?" ⭐":""}`).join("\n");
@@ -273,10 +274,11 @@ function renderToday(){
   // keep anything typed but not yet saved when the page refreshes from the database
   const drafts={}; if(state.draftDate===s.date) document.querySelectorAll(".lines input").forEach(i=>drafts[i.id]=i.value);
   const focused=document.activeElement&&document.activeElement.id;
-  $("games").innerHTML=s.games.map(g=>gameCard(s.date,g,L[g.key],R[g.key],(s.notes||{})[g.key],(s.impact||{})[g.key])).join("");
+  $("games").innerHTML=s.games.map(g=>gameCard(s.date,g,L[g.key],R[g.key]||liveQ(s.date,g.key),(s.notes||{})[g.key],(s.impact||{})[g.key])).join("");
   for(const [k,v] of Object.entries(drafts)){ const el=$(k); if(el) el.value=v; }
   if(focused&&$(focused)) $(focused).focus();
   state.draftDate=s.date;
+  if(!state.liveBusy&&!state.live[s.date]&&!state.liveTried&&liveTarget()) setTimeout(fetchLive,0);
   for(const g of s.games){ const b=$("save-"+g.key); if(b) b.onclick=()=>saveLines(s.date,g.key); }
 }
 function gameCard(date,g,ln,res,note,impact){
@@ -420,6 +422,40 @@ function route(){
   render();
 }
 function render(){ if(!$("v-today").hidden) renderToday(); if(!$("v-results").hidden) renderResults(); }
+// ---- live quarter scores from ESPN (NBA only). Display only: the official record still comes from the overnight grading runs.
+state.live={}; state.liveBusy=false;
+const PUBLIC_URL="https://qdesk-lab.github.io/qdesk/";
+function liveTarget(){ if(state.league!=="nba"||!state.sel) return null; const s=state.slates[state.sel]; if(!s) return null;
+  const R=(state.results[s.date]||{}).games||{}; if(s.games.every(g=>R[g.key])) return null;
+  const tips=s.games.map(g=>tipDate(g.tip)).filter(Boolean).map(d=>d.getTime()); const now=Date.now();
+  if(tips.length&&(now<Math.min(...tips)-15*60e3||now>Math.max(...tips)+8*3600e3)) return null;
+  return s; }
+async function fetchLive(){ const s=liveTarget(); if(!s||state.liveBusy) return; state.liveBusy=true; let m=null;
+  try{ const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${s.date.replace(/-/g,"")}`,{cache:"no-store"});
+    if(!r.ok) throw new Error("http "+r.status); const j=await r.json(); m={};
+    for(const e of j.events||[]){ const c=(e.competitions||[])[0]; if(!c) continue; const st=c.status||{}, ty=st.type||{};
+      const t={}; for(const x of c.competitors||[]) t[x.homeAway]=x; if(!t.home||!t.away) continue;
+      const key=t.away.team.abbreviation+"@"+t.home.team.abbreviation;
+      const la=(t.away.linescores||[]).map(x=>Number(x.value)), lh=(t.home.linescores||[]).map(x=>Number(x.value));
+      const per=Number(st.period)||0, fin=!!ty.completed, live=ty.state==="in";
+      const endP=live&&(/END_PERIOD|HALFTIME/.test(ty.name||"")||String(st.displayClock)==="0.0");
+      const q=[0,1,2,3].map(i=>{ const done=fin||(live&&(per>i+1||(per===i+1&&endP))); return done&&Number.isFinite(la[i])&&Number.isFinite(lh[i])?la[i]+lh[i]:null; });
+      const cur=(live&&!endP&&per>=1&&per<=4)?{i:per-1,so:(la[per-1]||0)+(lh[per-1]||0),clock:String(st.displayClock||"")}:null;
+      m[key]={q,cur,fin};
+    }
+  }catch(err){ m=null; }
+  state.liveBusy=false; state.liveTried=true;
+  const prev=JSON.stringify(state.live[s.date]||null), next=JSON.stringify(m);
+  state.liveOk=!!m; if(m){ state.live[s.date]=m; state.liveAt=new Date(); }
+  if(prev!==next&&!$("v-today").hidden) renderToday(); }
+setInterval(()=>{ if(!document.hidden) fetchLive(); },60000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) fetchLive(); });
+function liveQ(date,key){ const lv=(state.live[date]||{})[key]; return lv&&lv.q.some(v=>v!==null)?lv.q:undefined; }
+function liveNote(s){ const t=liveTarget(); if(!t||t.date!==s.date) return "";
+  if(state.liveOk) return `<div class="sub" style="margin-top:8px">Live scores from ESPN, checked every minute (last ${state.liveAt.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})} Lisbon). A pick is marked as soon as its quarter ends; <i>live</i> results become official at the overnight grading.</div>`;
+  if(state.liveTried&&!/github\.io$/.test(location.hostname)) return `<div class="sub" style="margin-top:8px">Live quarter results can't load inside claude.ai. <a href="${PUBLIC_URL}" target="_blank" rel="noopener" style="color:inherit">Open the public copy</a> to see picks marked as each quarter ends.</div>`;
+  return ""; }
+
 $("dateSel").addEventListener("change",e=>{state.sel=e.target.value; render();});
 window.addEventListener("hashchange",route);
 route();
