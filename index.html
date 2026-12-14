@@ -368,7 +368,7 @@ function stakePlan(n,m){ // n = 💎 Premium picks, m = best bets+ picks (Premiu
              : "";
   const none= !n&&!m ? `<div style="margin-top:4px">Nothing qualifies tonight. Skip, or a token stake only.</div>`:"";
   return `<div class="plan"><div class="k">How to stake tonight</div>${main}${side}${none}
-    ${state.league!=="nba"?`<div style="margin-top:4px"><b>${LEAGUES[state.league].name} test phase:</b> use about a quarter of your usual NBA stakes until its Results page has 40–50 graded picks.</div>`:""}<div class="sub">Use the copy buttons above for each slip. Keep the same stakes after a losing night; never chase. Never bet non-core picks or ⚠️ Leans. Stop and review if the bankroll falls 25%.</div></div>`;
+    ${state.league!=="nba"?`<div style="margin-top:4px"><b>${LEAGUES[state.league].name} test phase:</b> use about a quarter of your usual NBA stakes until its Results page has 40–50 graded picks.</div>`:""}<div class="sub">Do not bet non-core picks or ⚠️ Leans.</div></div>`;
 }
 
 /* ---------- Premium log ---------- */
@@ -453,7 +453,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) fetchLiv
 function liveQ(date,key){ const lv=(state.live[date]||{})[key]; return lv&&lv.q.some(v=>v!==null)?lv.q:undefined; }
 function liveNote(s){ const t=liveTarget(); if(!t||t.date!==s.date) return "";
   if(state.liveOk) return `<div class="sub" style="margin-top:8px">Live scores from ESPN, checked every minute (last ${state.liveAt.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})} Lisbon). A pick is marked as soon as its quarter ends; <i>live</i> results become official at the overnight grading.</div>`;
-  if(state.liveTried&&!/github\.io$/.test(location.hostname)) return `<div class="sub" style="margin-top:8px">Live quarter results can't load inside claude.ai. <a href="${PUBLIC_URL}" target="_blank" rel="noopener" style="color:inherit">Open the public copy</a> to see picks marked as each quarter ends.</div>`;
+  if(state.liveTried&&!/github\.io$/.test(location.hostname)) return `<div class="sub" style="margin-top:8px">For live quarter results: <a href="${PUBLIC_URL}" target="_blank" rel="noopener" style="color:inherit">${PUBLIC_URL.replace(/^https:\/\//,"").replace(/\/$/,"")}</a></div>`;
   return ""; }
 
 $("dateSel").addEventListener("change",e=>{state.sel=e.target.value; render();});
