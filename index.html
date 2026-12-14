@@ -360,7 +360,7 @@ function premLogHTML(list){
   const g=list.filter(x=>x.r==="W"||x.r==="L"); const w=g.filter(x=>x.r==="W").length, l=g.length-w; const u=w*(LEG_ODDS-1)-l;
   const rows=list.slice().sort((a,b)=>a.d<b.d?1:-1).map(x=>`<tr class="${x.r||""}"><td>${slateLabel(x.d,false)}</td><td class="lbl">${esc(x.text)}</td><td>${x.tier}</td><td>${x.sd}</td><td>${x.edge>0?"+":""}${r1(x.edge)}</td><td>${x.act!==undefined?x.act:"–"}</td><td>${x.r?`<span class="res ${x.r}">${x.r==="W"?"WON":x.r==="L"?"LOST":"PUSH"}</span>`:"pending"}</td></tr>`).join("");
   return `<div class="bd"><h3>💎 Premium picks, one by one</h3>
-    <div class="sub" style="margin-bottom:6px"><b>${w}–${l}</b>${w+l?` · ${Math.round(w/(w+l)*100)}%`:""} · ${u>=0?"+":""}${u.toFixed(1)} units at ${LEG_ODDS} odds (1 unit per pick). Premium = best bets+ whose classic SD is 5 or less, or that are Good/Strong with SD 8 or less. Earlier nights are recomputed with this rule.</div>
+    <div class="sub" style="margin-bottom:6px"><b>${w}–${l}</b>${w+l?` · ${Math.round(w/(w+l)*100)}%`:""} · ${u>=0?"+":""}${u.toFixed(1)} units at ${LEG_ODDS} odds (1 unit per pick). Premium = best bets+ whose classic SD is 5 or less, or that are Good/Strong with SD 8 or less.</div>
     <div class="tbl"><table class="plog"><thead><tr><th>Night</th><th>Pick</th><th>Tier</th><th>SD</th><th>Model edge</th><th>Actual</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
