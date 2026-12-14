@@ -334,8 +334,7 @@ function renderResults(){
   const cols=[["All",x=>true],["Q1",x=>x.qi===0],["Q2",x=>x.qi===1],["Q3",x=>x.qi===2],["Q4",x=>x.qi===3],["OVER",x=>x.dir==="OVER"],["UNDER",x=>x.dir==="UNDER"]];
   $("breakdown").innerHTML=log.length?`<div class="bd"><h3>Win rate by quarter and by over / under</h3>
     <div class="tbl"><table><thead><tr><th>Picks</th>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>
-    ${kinds.map(k=>`<tr><td class="lbl">${k[1]}</td>${cols.map(c=>cell(x=>x.kind===k[0]&&c[1](x))).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="sub" style="margin-top:6px">Wins–losses · win %. Pushes not counted. Grey = fewer than 20 picks, too few to read anything into yet.</div></div>`:"";
+    ${kinds.map(k=>`<tr><td class="lbl">${k[1]}</td>${cols.map(c=>cell(x=>x.kind===k[0]&&c[1](x))).join("")}</tr>`).join("")}</tbody></table></div></div>`:"";
   $("accum").innerHTML=state.league==="nba"?"":accumHTML(nights); // accumulator table hidden on the NBA page at Henry's request (Dec 11)
   $("premlog").innerHTML=premLogHTML(premList);
   $("days").innerHTML=html||`<div class="empty">No graded nights yet. Results appear the morning after you save lines for a slate.</div>`;
