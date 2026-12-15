@@ -283,7 +283,7 @@ function gameCard(date,g,ln,res,note,impact){
     <span class="sub">${esc(tipUK(g.tip))}</span>
     ${a.skip?`<span class="flag">Skipped: model total ${r1(a.rawSum)} vs book ${a.total} (gap ${r1(a.gap)})</span>`:""}</div>
     ${impact?`<div class="note" style="margin-bottom:8px"><b>Injury impact:</b> ${esc(impact)}</div>`:""}
-    ${note?`<details style="margin:0 0 12px"><summary>Full injury list (ESPN)</summary><div class="note" style="margin-top:6px">${esc(note)}</div></details>`:""}
+    ${note&&state.league==="nba"?`<details style="margin:0 0 12px"><summary>Full injury list (ESPN)</summary><div class="note" style="margin-top:6px">${esc(note)}</div></details>`:""}
     <div class="lines">${inp("q1","Q1 line",q[0])}${inp("q2","Q2 line",q[1])}${inp("q3","Q3 line",q[2])}${inp("q4","Q4 line",q[3])}${inp("tot","Game total",ln&&ln.total)}
       <div class="savebox"><button class="save" id="save-${id}" type="button" ${dis}>Save lines</button><div class="saved" id="msg-${id}"></div></div></div>
     <div class="tbl"><table><thead><tr><th>Qtr</th><th>Line</th><th>Model proj</th><th>Edge</th><th>P(win)</th><th>Model</th><th>Classic mean</th><th>SD</th><th>Score</th><th>Classic</th><th>Combined</th><th>Actual</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -330,12 +330,12 @@ function renderResults(){
   $("tiles").innerHTML=tile("💎 Premium",T.prem,"Slip 1")+tile("Best bets+",T.bestp,"Slip 2")+tile("⭐ Core picks",T.core,"model 1+ pt from line")+tile("All final picks",T.fin,"one per game");
   const cell=(f)=>{const a=log.filter(f); const w=a.filter(x=>x.r==="W").length, l=a.filter(x=>x.r==="L").length, n=w+l;
     return `<td class="${n<20?"lowN":""}">${n?`${w}–${l} · ${Math.round(w/n*100)}%`:"–"}</td>`;};
-  const kinds=[["prem","💎 Premium"],["bestp","Best bets+"],["best","Best bets"],["core","⭐ Core"],["fin","All final picks"],["warn","⚠️ Big absences"]];
+  const kinds=[["prem","💎 Premium"],["bestp","Best bets+"],["best","Best bets"],["core","⭐ Core"],["fin","All final picks"]].concat(state.league==="nba"?[["warn","⚠️ Big absences"]]:[]);
   const cols=[["All",x=>true],["Q1",x=>x.qi===0],["Q2",x=>x.qi===1],["Q3",x=>x.qi===2],["Q4",x=>x.qi===3],["OVER",x=>x.dir==="OVER"],["UNDER",x=>x.dir==="UNDER"]];
   $("breakdown").innerHTML=log.length?`<div class="bd"><h3>Win rate by quarter and by over / under</h3>
     <div class="tbl"><table><thead><tr><th>Picks</th>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>
     ${kinds.map(k=>`<tr><td class="lbl">${k[1]}</td>${cols.map(c=>cell(x=>x.kind===k[0]&&c[1](x))).join("")}</tr>`).join("")}</tbody></table></div></div>`:"";
-  $("accum").innerHTML=state.league==="nba"?"":accumHTML(nights); // accumulator table hidden on the NBA page at Henry's request (Dec 11)
+  $("accum").innerHTML=""; // accumulator table hidden for every league at Henry's request (Dec 11, Dec 15)
   $("premlog").innerHTML=premLogHTML(premList);
   $("days").innerHTML=html||`<div class="empty">No graded nights yet. Results appear the morning after you save lines for a slate.</div>`;
 }
@@ -351,7 +351,7 @@ function stakePlan(n,m){ // n = 💎 Premium picks, m = best bets+ picks (Premiu
              : "";
   const none= !n&&!m ? `<div style="margin-top:4px">Nothing qualifies tonight. Skip, or a token stake only.</div>`:"";
   return `<div class="plan"><div class="k">How to stake tonight</div>${main}${side}${none}
-    ${state.league!=="nba"?`<div style="margin-top:4px"><b>${LEAGUES[state.league].name} test phase:</b> use about a quarter of your usual NBA stakes until its Results page has 40–50 graded picks.</div>`:""}<div class="sub">Do not bet non-core picks or ⚠️ Leans.</div></div>`;
+    ${state.league!=="nba"?`<div style="margin-top:4px"><b>${LEAGUES[state.league].name} test phase:</b> stake about a quarter of your NBA stakes.</div>`:""}<div class="sub">Do not bet non-core picks or ⚠️ Leans.</div></div>`;
 }
 
 /* ---------- Premium log ---------- */
@@ -393,7 +393,7 @@ function accumHTML(nights){
 function useLeague(lg){ const L=LEAGUES[lg]; state.league=lg; SIG=L.sig; GAP=L.gap;
   const d=state.D[lg]; state.slates=d.slates; state.lines=d.lines; state.results=d.results; state.ready=d.ready;
   document.querySelectorAll(".league button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lg===lg?"true":"false"));
-  const n=$("lgNote"); if(n){ n.hidden=lg==="nba"; n.innerHTML=lg==="el"?"<b>EuroLeague · test phase.</b> Same two methods and rules as the NBA, adapted to 10-minute quarters. Games tip off in the European evening (about 6–9 p.m. Lisbon), and the slate is posted at about 2:30 p.m. on game days. There is no EuroLeague injury feed, so there is no injury box or ⚠️: check team news yourself. The model has not yet been tested against real EuroLeague bookmaker lines, so stake small until the Results page has 40–50 graded picks.":lg==="nbl"?"<b>NBL (Australia) · test phase.</b> Same two methods and rules as the NBA, adapted to 10-minute quarters. NBL games tip off in the Lisbon morning, so the slate is posted the evening before (about 8:30 p.m.) and lines should be entered that evening. There is no NBL injury feed, so there is no injury box or ⚠️: check team news yourself. The model has not yet been tested against real NBL bookmaker lines, so stake small until the Results page has 40–50 graded picks.":""; } }
+  const n=$("lgNote"); if(n){ n.hidden=lg==="nba"; n.innerHTML=lg==="nba"?"":`<b>${L.name} · test phase.</b> No injury feed for this league: check team news before betting.`; } }
 function setLeague(lg){ if(lg===state.league) return; state.sel=null; useLeague(lg); try{localStorage.setItem("qld-league",lg);}catch(e){} render(); }
 document.querySelectorAll(".league button").forEach(b=>b.addEventListener("click",()=>setLeague(b.dataset.lg)));
 useLeague(state.league);
