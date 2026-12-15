@@ -247,7 +247,7 @@ function renderToday(){
   const anyLines=s.games.some(g=>L[g.key]&&(L[g.key].q||[]).some(v=>num(v)!==null));
   $("ticket").innerHTML=`<div class="ticket"><h2>Final picks</h2>
     <div class="sub">${anyLines? `${fp.length} of ${s.games.length} games qualify · ${fp.filter(x=>isCore(x.q)).length} ⭐ Core (model 1+ pt from line) · ${fp.filter(x=>isBest(s,x)).length} best bets (⭐ without ⚠️) · <b>${fp.filter(x=>isPremium(s,x)).length} 💎 Premium</b>`:"Tonight's lines haven't been entered yet. Picks appear here once they are entered (usually by early evening, Lisbon time)."}</div>
-    ${fp.length?`<ol class="picks">${fp.map((x,k)=>{const off=(R[x.g.key]||[])[x.q.i], lv=(state.live[s.date]||{})[x.g.key], la=(off==null&&lv)?lv.q[x.q.i]:null; const res=grade(x.q.mDir,x.q.line,off!=null?off:la); const isLive=off==null&&la!=null&&!lv.fin; const cur=(!res&&off==null&&lv&&lv.cur&&lv.cur.i===x.q.i)?lv.cur:null;
+    ${fp.length?`<ol class="picks">${fp.map((x,k)=>{const off=(R[x.g.key]||[])[x.q.i], lv=(state.live[LK(s.date)]||{})[x.g.key], la=(off==null&&lv)?lv.q[x.q.i]:null; const res=grade(x.q.mDir,x.q.line,off!=null?off:la); const isLive=off==null&&la!=null&&!lv.fin; const cur=(!res&&off==null&&lv&&lv.cur&&lv.cur.i===x.q.i)?lv.cur:null;
       return `<li class="pick"><span class="n">${k+1}</span><div class="what">${esc(pickText(x.g,x.q))}${premTag(s,x)}${coreTag(x.q)}${warnTag(s,x.g)}${q4Tag(x.q)}<div class="why">Model ${r1(x.q.proj)} (${x.q.edge>0?"+":""}${r1(x.q.edge)}, ${Math.round(x.q.p*100)}%) · Classic ${r1(x.q.cmean)} (SD ${x.q.sd})${x.q.cTop?" · classic top pick":""}${cur?` · <b>Q${cur.i+1} in play: ${cur.so} so far${cur.clock?`, ${esc(cur.clock)} left`:""}</b>`:isLive?` · Q${x.q.i+1} finished ${la} (live)`:""}</div></div>
       ${res?`<span class="res ${res}">${res==="W"?"WON":res==="L"?"LOST":"PUSH"}${isLive?" <small>live</small>":""}</span>`:cur?`<span class="res LIVE">LIVE ${cur.so}</span>`:`<span class="tier t${x.q.tier}">${TIER[x.q.tier]}</span>`}</li>`}).join("")}</ol>${liveNote(s)}
       <button class="copy" id="copyBtn" type="button">Copy list</button> <button class="copy" id="copyPrem" type="button">Copy 💎 Premium</button> <button class="copy" id="copyBP" type="button">Copy best bets+</button> <button class="copy" id="copyCore" type="button">Copy best bets (⭐, no ⚠️)</button>`:""}
@@ -262,7 +262,7 @@ function renderToday(){
   for(const [k,v] of Object.entries(drafts)){ const el=$(k); if(el) el.value=v; }
   if(focused&&$(focused)) $(focused).focus();
   state.draftDate=s.date;
-  if(!state.liveBusy&&!state.live[s.date]&&!state.liveTried&&liveTarget()) setTimeout(fetchLive,0);
+  if(!state.liveBusy&&!state.live[LK(s.date)]&&liveTarget()) setTimeout(fetchLive,0);
   for(const g of s.games){ const b=$("save-"+g.key); if(b) b.onclick=()=>saveLines(s.date,g.key); }
 }
 function gameCard(date,g,ln,res,note,impact){
@@ -405,18 +405,21 @@ function route(){
   render();
 }
 function render(){ if(!$("v-today").hidden) renderToday(); if(!$("v-results").hidden) renderResults(); }
-// ---- live quarter scores from ESPN (NBA only). Display only: the official record still comes from the overnight grading runs.
+// ---- live quarter scores from ESPN (NBA and NBL). Display only: the official record still comes from the overnight grading runs.
 state.live={}; state.liveBusy=false;
+const LIVE_LG={nba:"nba",nbl:"nbl"}; const LK=d=>state.league+":"+d;
 const PUBLIC_URL="https://qdesk-lab.github.io/qdesk/";
-function liveTarget(){ if(state.league!=="nba"||!state.sel) return null; const s=state.slates[state.sel]; if(!s) return null;
+function liveTarget(){ if(!LIVE_LG[state.league]||!state.sel) return null; const s=state.slates[state.sel]; if(!s) return null;
   const R=(state.results[s.date]||{}).games||{}; if(s.games.every(g=>R[g.key])) return null;
   const tips=s.games.map(g=>tipDate(g.tip)).filter(Boolean).map(d=>d.getTime()); const now=Date.now();
   if(tips.length&&(now<Math.min(...tips)-15*60e3||now>Math.max(...tips)+8*3600e3)) return null;
   return s; }
-async function fetchLive(){ const s=liveTarget(); if(!s||state.liveBusy) return; state.liveBusy=true; let m=null;
-  try{ const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${s.date.replace(/-/g,"")}`,{cache:"no-store"});
-    if(!r.ok) throw new Error("http "+r.status); const j=await r.json(); m={};
-    for(const e of j.events||[]){ const c=(e.competitions||[])[0]; if(!c) continue; const st=c.status||{}, ty=st.type||{};
+async function fetchLive(){ const s=liveTarget(); if(!s||state.liveBusy) return; state.liveBusy=true; let m=null; const lg=state.league, lk=LK(s.date);
+  try{ const ds=[s.date.replace(/-/g,"")]; if(lg==="nbl"){ const p=new Date(s.date+"T12:00:00Z"); p.setUTCDate(p.getUTCDate()-1); ds.push(p.toISOString().slice(0,10).replace(/-/g,"")); }
+    const evs=[]; for(const d of ds){ const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/${LIVE_LG[lg]}/scoreboard?dates=${d}`,{cache:"no-store"});
+      if(!r.ok) throw new Error("http "+r.status); const j=await r.json(); evs.push(...(j.events||[])); }
+    m={};
+    for(const e of evs){ const c=(e.competitions||[])[0]; if(!c) continue; const st=c.status||{}, ty=st.type||{};
       const t={}; for(const x of c.competitors||[]) t[x.homeAway]=x; if(!t.home||!t.away) continue;
       const key=t.away.team.abbreviation+"@"+t.home.team.abbreviation;
       const la=(t.away.linescores||[]).map(x=>Number(x.value)), lh=(t.home.linescores||[]).map(x=>Number(x.value));
@@ -428,12 +431,12 @@ async function fetchLive(){ const s=liveTarget(); if(!s||state.liveBusy) return;
     }
   }catch(err){ m=null; }
   state.liveBusy=false; state.liveTried=true;
-  const prev=JSON.stringify(state.live[s.date]||null), next=JSON.stringify(m);
-  state.liveOk=!!m; if(m){ state.live[s.date]=m; state.liveAt=new Date(); }
-  if(prev!==next&&!$("v-today").hidden) renderToday(); }
+  const prev=JSON.stringify(state.live[lk]||null), next=JSON.stringify(m);
+  state.liveOk=!!m; if(m){ state.live[lk]=m; state.liveAt=new Date(); }
+  if(prev!==next&&state.league===lg&&!$("v-today").hidden) renderToday(); }
 setInterval(()=>{ if(!document.hidden) fetchLive(); },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) fetchLive(); });
-function liveQ(date,key){ const lv=(state.live[date]||{})[key]; return lv&&lv.q.some(v=>v!==null)?lv.q:undefined; }
+function liveQ(date,key){ const lv=(state.live[LK(date)]||{})[key]; return lv&&lv.q.some(v=>v!==null)?lv.q.map(v=>v===null?undefined:v):undefined; }
 function liveNote(s){ const t=liveTarget(); if(!t||t.date!==s.date) return "";
   if(state.liveOk) return `<div class="sub" style="margin-top:8px">Live scores from ESPN, checked every minute (last ${state.liveAt.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})} Lisbon). A pick is marked as soon as its quarter ends; <i>live</i> results become official at the overnight grading.</div>`;
   if(state.liveTried&&!/github\.io$/.test(location.hostname)) return `<div class="sub" style="margin-top:8px">For live quarter results: <a href="${PUBLIC_URL}" target="_blank" rel="noopener" style="color:inherit">${PUBLIC_URL.replace(/^https:\/\//,"").replace(/\/$/,"")}</a></div>`;
