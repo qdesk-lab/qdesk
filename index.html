@@ -145,6 +145,7 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
     <div id="breakdown"></div>
     <div id="accum"></div>
     <div id="premlog"></div>
+        <div id="hqlog"></div>
     <div id="days"></div>
   </section>
 </main>
@@ -206,6 +207,54 @@ function finalPicks(date){
   }
   return out.sort((x,y)=>y.q.tier-x.q.tier||y.q.p-x.q.p);
 }
+
+/* ---------- highest scoring quarter · test (Dec 18) ----------
+   SportyBet's "highest scoring quarter" odds match a simulation of its own four quarter lines with ~9% margin.
+   We run the same simulation on the model's projections; value = model chance x SportyBet odds - 1.
+   Backtest on 167 games (Nov 12 - Dec 16): picks with value >= 10% returned about +5% (Premium games +37%, other Core games -29%); small sample. */
+const HQ_N=6000, HQ_SIG=8.3, HQ_MARGIN=1.09, HQ_VALUE=0.10, HQ_NAMES=["Q1","Q2","Q3","Q4","Equal"];
+const HQ_Z=(()=>{let s=12345;const r=()=>{s=(s*1103515245+12345)%2147483648;return (s+0.5)/2147483648;};const z=new Float64Array(HQ_N*4);for(let i=0;i<HQ_N*4;i++){const u=r(),v=r();z[i]=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}return z;})();
+function hqProbs(m){ const c=[0,0,0,0,0]; for(let k=0;k<HQ_N;k++){ let best=-1e9,bi=0,tie=false; for(let i=0;i<4;i++){ const v=Math.round(m[i]+HQ_SIG*HQ_Z[k*4+i]); if(v>best){best=v;bi=i;tie=false;} else if(v===best) tie=true; } c[tie?4:bi]++; } return c.map(x=>x/HQ_N); }
+function hqPick(g,ln){
+  if(state.league!=="nba"||!ln) return null;
+  const q=(ln.q||[]).map(num), tot=num(ln.total); if(q.some(v=>v===null)||tot===null) return null;
+  const a=analyse(g,ln); if(a.skip) return null;
+  const pm=hqProbs(a.qs.map(x=>x.proj)), ps=hqProbs(q);
+  const real=Array.isArray(ln.hq)&&ln.hq.length===5&&ln.hq.every(v=>num(v)!==null&&num(v)>1);
+  const opts=pm.map((p,i)=>{const odds=real?num(ln.hq[i]):1/(Math.max(ps[i],0.004)*HQ_MARGIN); return {i,name:HQ_NAMES[i],p,fair:1/p,odds,val:p*odds-1,real};});
+  const best=opts.filter(o=>o.i<4&&o.val>=HQ_VALUE).sort((x,y)=>y.val-x.val)[0]||null;
+  return {opts,best,real};
+}
+function hqSeg(s,date){ const m={}; for(const x of finalPicks(date)) m[x.g.key]=isPremium(s,x)?"💎 Premium game":isBestPlus(s,x)?"Best bets+ game":isCore(x.q)?"Core game":"Other"; return m; }
+function hqActual(act){ if(!act) return null; const mx=Math.max(...act); const w=act.map((v,i)=>v===mx?i:-1).filter(i=>i>=0); return w.length>1?4:w[0]; }
+function hqTicketHTML(s,L){
+  if(state.league!=="nba") return "";
+  const seg=hqSeg(s,s.date); const rows=[];
+  for(const g of s.games){ const h=hqPick(g,L[g.key]); if(h&&h.best) rows.push({g,h,seg:seg[g.key]||"Other"}); }
+  const anyFull=s.games.some(g=>{const ln=L[g.key]; return ln&&(ln.q||[]).every(v=>num(v)!==null)&&num(ln.total)!==null;});
+  if(!anyFull) return "";
+  const segRank={"💎 Premium game":0,"Best bets+ game":1,"Core game":2,"Other":3};
+  rows.sort((x,y)=>segRank[x.seg]-segRank[y.seg]||y.h.best.val-x.h.best.val);
+  const list=rows.length?`<ol class="picks">${rows.map((x,k)=>`<li><span class="n">${k+1}</span><div><div class="pick">${esc(x.g.away)} @ ${esc(x.g.home)} — ${x.h.best.name} highest</div><div class="why">Model ${Math.round(x.h.best.p*100)}% (fair ${x.h.best.fair.toFixed(2)}) · SportyBet ${x.h.real?"":"≈"}${x.h.best.odds.toFixed(2)}${x.h.real?"":" (estimate)"} · value +${Math.round(x.h.best.val*100)}% · ${x.seg}</div></div></li>`).join("")}</ol>`:`<div class="sub" style="margin-top:6px">No value tonight in the games with all four lines entered.</div>`;
+  return `<div class="stake" style="margin-top:14px"><h3>🎯 Highest scoring quarter · test</h3>${list}
+    <div class="sub" style="margin-top:6px">Type SportyBet's five highest-quarter odds into a game to use the real prices; until then they're estimated from your quarter lines, and the estimate can be off by 10% or more on a single option. Small singles only; Premium games did best in the backtest.</div></div>`;
+}
+function hqCardHTML(g,ln){
+  if(state.league!=="nba") return "";
+  const h=hqPick(g,ln);
+  const body=!h?`enter all four quarter lines and the total to see it.`:h.opts.map(o=>`<span style="${h.best&&h.best.i===o.i?"font-weight:700;color:var(--win)":""}">${o.name} ${Math.round(o.p*100)}% · fair ${o.fair.toFixed(1)} · ${o.real?"":"≈"}${o.odds.toFixed(2)}</span>`).join(" &nbsp;|&nbsp; ")+(h.real?"":" <i>(odds estimated)</i>");
+  return `<div class="sub" style="margin:8px 0 4px"><b>Highest scoring quarter (test):</b> ${body}</div>`;
+}
+function hqLogHTML(list){
+  if(!list.length) return "";
+  const g=list.filter(x=>x.r); const w=g.filter(x=>x.r==="W").length, l=g.length-w; const u=g.reduce((a,x)=>a+(x.r==="W"?x.odds-1:-1),0);
+  const by={}; for(const x of g){ const b=by[x.seg]||(by[x.seg]={w:0,l:0,u:0}); if(x.r==="W"){b.w++;b.u+=x.odds-1;} else {b.l++;b.u-=1;} }
+  const segs=["💎 Premium game","Best bets+ game","Core game","Other"].filter(k=>by[k]).map(k=>`${k} ${by[k].w}–${by[k].l} (${by[k].u>=0?"+":""}${by[k].u.toFixed(1)}u)`).join(" · ");
+  const rows=list.slice().sort((a,b)=>a.d<b.d?1:-1).map(x=>`<tr class="${x.r||""}"><td>${slateLabel(x.d,false)}</td><td class="lbl">${esc(x.text)}</td><td>${x.seg}</td><td>${Math.round(x.p*100)}%</td><td>${x.real?"":"≈"}${x.odds.toFixed(2)}</td><td>${x.act??"–"}</td><td>${x.r?`<span class="res ${x.r}">${x.r==="W"?"WON":"LOST"}</span>`:"pending"}</td></tr>`).join("");
+  return `<div class="bd"><h3>🎯 Highest scoring quarter · test</h3>
+    <div class="sub" style="margin-bottom:6px"><b>${w}–${l}</b>${w+l?` · ${Math.round(100*w/(w+l))}%`:""} · ${u>=0?"+":""}${u.toFixed(1)} units (1 unit per pick; ≈ = odds estimated from your quarter lines, so treat those units as rough). ${segs}${(()=>{const rr=g.filter(x=>x.real); if(!rr.length) return ""; const rw=rr.filter(x=>x.r==="W").length; const ru=rr.reduce((a,x)=>a+(x.r==="W"?x.odds-1:-1),0); return `<br><b>With real SportyBet odds:</b> ${rw}–${rr.length-rw} · ${ru>=0?"+":""}${ru.toFixed(1)}u`;})()}</div>
+    <div class="tbl"><table><thead><tr><th>Night</th><th>Pick</th><th>Game</th><th>Model</th><th>Odds</th><th>Actual highest</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
 function grade(dir,line,act){ if(act===undefined||act===null) return null; if(act===line) return "P"; return (act>line)===(dir==="OVER")?"W":"L"}
 const TIER=["","Lean","Good","Strong"];
 const CORE_EDGE=1.0; // core = final pick where the model is at least 1 point from the line (tracking rule from Nov 18)
@@ -251,7 +300,8 @@ function renderToday(){
       return `<li class="pick"><span class="n">${k+1}</span><div class="what">${esc(pickText(x.g,x.q))}${premTag(s,x)}${coreTag(x.q)}${warnTag(s,x.g)}${q4Tag(x.q)}<div class="why">Model ${r1(x.q.proj)} (${x.q.edge>0?"+":""}${r1(x.q.edge)}, ${Math.round(x.q.p*100)}%) · Classic ${r1(x.q.cmean)} (SD ${x.q.sd})${x.q.cTop?" · classic top pick":""}${cur?` · <b>Q${cur.i+1} in play: ${cur.so} so far${cur.clock?`, ${esc(cur.clock)} left`:""}</b>`:isLive?` · Q${x.q.i+1} finished ${la} (live)`:""}</div></div>
       ${res?`<span class="res ${res}">${res==="W"?"WON":res==="L"?"LOST":"PUSH"}${isLive?" <small>live</small>":""}</span>`:cur?`<span class="res LIVE">LIVE ${cur.so}</span>`:`<span class="tier t${x.q.tier}">${TIER[x.q.tier]}</span>`}</li>`}).join("")}</ol>${liveNote(s)}
       <button class="copy" id="copyBtn" type="button">Copy list</button> <button class="copy" id="copyPrem" type="button">Copy 💎 Premium</button> <button class="copy" id="copyBP" type="button">Copy best bets+</button> <button class="copy" id="copyCore" type="button">Copy best bets (⭐, no ⚠️)</button>`:""}
-    ${anyLines?stakePlan(fp.filter(x=>isPremium(s,x)).length,fp.filter(x=>isBestPlus(s,x)).length):""}</div>`;
+    ${anyLines?stakePlan(fp.filter(x=>isPremium(s,x)).length,fp.filter(x=>isBestPlus(s,x)).length):""}
+    ${hqTicketHTML(s,L)}</div>`;
   const copyL=(btn,list)=>{if(!btn)return; btn.onclick=()=>{const txt=list.map((x,k)=>`${k+1}. ${pickText(x.g,x.q)}${isCore(x.q)?" ⭐":""}`).join("\n");
     navigator.clipboard.writeText(txt||"No Core picks tonight").then(()=>btn.textContent="Copied").catch(()=>{btn.textContent="Select the list above to copy"});};};
   copyL($("copyBtn"),fp); copyL($("copyCore"),fp.filter(x=>isBest(s,x))); copyL($("copyPrem"),fp.filter(x=>isPremium(s,x))); copyL($("copyBP"),fp.filter(x=>isBestPlus(s,x)));
@@ -284,8 +334,9 @@ function gameCard(date,g,ln,res,note,impact){
     ${a.skip?`<span class="flag">Skipped: model total ${r1(a.rawSum)} vs book ${a.total} (gap ${r1(a.gap)})</span>`:""}</div>
     ${impact?`<div class="note" style="margin-bottom:8px"><b>Injury impact:</b> ${esc(impact)}</div>`:""}
     ${note&&state.league==="nba"?`<details style="margin:0 0 12px"><summary>Full injury list (ESPN)</summary><div class="note" style="margin-top:6px">${esc(note)}</div></details>`:""}
-    <div class="lines">${inp("q1","Q1 line",q[0])}${inp("q2","Q2 line",q[1])}${inp("q3","Q3 line",q[2])}${inp("q4","Q4 line",q[3])}${inp("tot","Game total",ln&&ln.total)}
+    <div class="lines">${inp("q1","Q1 line",q[0])}${inp("q2","Q2 line",q[1])}${inp("q3","Q3 line",q[2])}${inp("q4","Q4 line",q[3])}${inp("tot","Game total",ln&&ln.total)}${state.league==="nba"?["Q1","Q2","Q3","Q4","Equal"].map((n,k)=>inp("ho"+(k+1),"Highest "+n+" odds",((ln&&ln.hq)||[])[k])).join(""):""}
       <div class="savebox"><button class="save" id="save-${id}" type="button" ${dis}>Save lines</button><div class="saved" id="msg-${id}"></div></div></div>
+    ${hqCardHTML(g,ln)}
     <div class="tbl"><table><thead><tr><th>Qtr</th><th>Line</th><th>Model proj</th><th>Edge</th><th>P(win)</th><th>Model</th><th>Classic mean</th><th>SD</th><th>Score</th><th>Classic</th><th>Combined</th><th>Actual</th></tr></thead><tbody>${rows}</tbody></table></div>
     <details><summary>Classic method rows (H2H, relative H2H, season avg)</summary><div class="tbl"><table><thead><tr><th>Entry</th><th>${g.home} Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>${g.away} Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Q1 tot</th><th>Q2 tot</th><th>Q3 tot</th><th>Q4 tot</th></tr></thead><tbody>${det}</tbody></table></div></details>
   </article>`;
@@ -294,11 +345,12 @@ async function saveLines(date,key){
   const msg=$("msg-"+key), btn=$("save-"+key);
   const val=k=>{const v=$(k+"-"+key).value.trim().replace(",","."); return v===""?null:(isNaN(+v)?NaN:+v)};
   const q=["q1","q2","q3","q4"].map(val), total=val("tot");
-  if(q.some(Number.isNaN)||Number.isNaN(total)){msg.textContent="Lines must be numbers, e.g. 55.5";return}
+  const hq=state.league==="nba"?["ho1","ho2","ho3","ho4","ho5"].map(val):null;
+  if(q.some(Number.isNaN)||Number.isNaN(total)||(hq&&hq.some(Number.isNaN))){msg.textContent="Lines and odds must be numbers, e.g. 55.5";return}
   if(!state.db){msg.textContent="Can't save here: the database isn't available in this view.";return}
   btn.disabled=true; msg.textContent="Saving…";
   const cur=((state.lines[date]||{}).games)||{};
-  const body={date,games:{...cur,[key]:{q,total,saved:new Date().toISOString()}}};
+  const body={date,games:{...cur,[key]:{q,total,...(hq&&hq.some(v=>v!==null)?{hq}:{}),saved:new Date().toISOString()}}};
   try{ await state.db.doc("lines/"+date).set(body); msg.textContent="Saved"; }
   catch(e){ msg.textContent= e&&e.code==="invalid_argument"?"Only the site's owner or editors can save lines.":"Couldn't save. Try again."; }
   finally{ btn.disabled=false; }
@@ -312,11 +364,13 @@ function renderResults(){
   const log=[]; const rec=(kind,qi,dir,r)=>{ if(r) log.push({kind,qi,dir,r}); };
   const nights=[]; // per night: results per group, for the accumulator view
   const premList=[]; // every Premium pick, for the Premium log
+  const hqList=[]; // highest scoring quarter test picks
   let html="";
   for(const d of dates){
     const s=state.slates[d], L=(state.lines[d]||{}).games||{}, R=(state.results[d]||{}).games||{};
     if(!Object.keys(L).length) continue;
     const fp=finalPicks(d); const N={fin:[],core:[],best:[],bestp:[],prem:[],bet:[],cls:[]};
+    if(state.league==="nba"){ const seg=hqSeg(s,d); for(const g of s.games){ const h=hqPick(g,L[g.key]); if(!h||!h.best) continue; const act=R[g.key]; const ha=hqActual(act); hqList.push({d,text:`${g.away} @ ${g.home} — ${h.best.name} highest`,seg:seg[g.key]||"Other",p:h.best.p,odds:h.best.odds,real:h.real,act:ha===null?undefined:HQ_NAMES[ha],r:ha===null?null:(ha===h.best.i?"W":"L")}); } }
     for(const g of s.games){ const a=analyse(g,L[g.key]); const act=R[g.key];
       for(const x of a.qs){ if(x.line===null||!act) continue;
         if(x.verdict==="BET"){ const r=grade(x.mDir,x.line,act[x.i]); add(T.bet,r); rec("bet",x.i,x.mDir,r); N.bet.push(r); }
@@ -337,6 +391,7 @@ function renderResults(){
     ${kinds.map(k=>`<tr><td class="lbl">${k[1]}</td>${cols.map(c=>cell(x=>x.kind===k[0]&&c[1](x))).join("")}</tr>`).join("")}</tbody></table></div></div>`:"";
   $("accum").innerHTML=""; // accumulator table hidden for every league at Henry's request (Dec 11, Dec 15)
   $("premlog").innerHTML=premLogHTML(premList);
+  $("hqlog").innerHTML=hqLogHTML(hqList);
   $("days").innerHTML=html||`<div class="empty">No graded nights yet. Results appear the morning after you save lines for a slate.</div>`;
 }
 
